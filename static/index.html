@@ -1,0 +1,42 @@
+<!doctype html><meta charset=utf-8><title>ff-factory</title>
+<style>
+ body{background:#0b0d10;color:#c9d1d9;font:13px ui-monospace,monospace;margin:0;padding:16px}
+ h1{font-size:15px;margin:0 0 12px} .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+ button{background:#1c2128;color:#c9d1d9;border:1px solid #30363d;padding:6px 10px;cursor:pointer;border-radius:4px}
+ button:hover{border-color:#58a6ff} .on{border-color:#3fb950;color:#3fb950}
+ table{width:100%;border-collapse:collapse} td,th{padding:5px 6px;border-bottom:1px solid #1c2128;text-align:left}
+ th{color:#6e7681;font-weight:400} .s-in_guild{color:#3fb950}.s-ready{color:#58a6ff}
+ .s-leveling{color:#d29922}.s-banned{color:#f85149}.s-capped{color:#6e7681}
+ #log{background:#111418;padding:8px;height:160px;overflow:auto;border:1px solid #1c2128;margin-top:12px}
+ .warn{color:#d29922}.error{color:#f85149} #gate{display:none}
+</style>
+<div id=gate><h1>ff-factory</h1><input id=tok placeholder="panel token" style="background:#1c2128;color:#fff;border:1px solid #30363d;padding:6px"><button onclick=save()>enter</button></div>
+<div id=app style="display:none">
+<h1>ff-factory — <span id=stat></span></h1>
+<div class=row>
+ <button id=bkill onclick="tg('kill')">kill switch</button>
+ <button id=bfac onclick="tg('factory')">factory</button>
+ <button onclick="seed()">seed 10 mock</button>
+ <button onclick="load()">refresh</button>
+</div>
+<table><thead><tr><th>uid<th>state<th>lvl<th>glory<td>matches<th>squad<th>last<th>actions</thead><tbody id=tb></tbody></table>
+<div id=log></div>
+</div>
+<script>
+let T=localStorage.t||"";
+if(T){gate.style.display="none";app.style.display="block";load();setInterval(load,3000)}
+function save(){T=document.getElementById('tok').value;localStorage.t=T;location.reload()}
+const H=()=>({"Authorization":"Bearer "+T,"Content-Type":"application/json"});
+async function load(){
+ const r=await fetch("/api/state",{headers:H()}); if(!r.ok){gate.style.display="block";return}
+ const d=await r.json();
+ stat.textContent=`reserve ${d.reserve} · `+Object.entries(d.counts).map(([k,v])=>`${k} ${v}`).join(" · ");
+ bkill.className=d.kill?"on":""; bfac.className=d.factory?"on":"";
+ tb.innerHTML=d.accounts.map(a=>`<tr><td>${a.uid}<td class="s-${a.state}">${a.state}${a.paused?" ⏸":""}<td>${a.level}<td>${a.glory_today}<td>${a.matches_today}<td>${a.squad_id??"-"}<td>${(a.last_match||"").slice(11,19)}<td>${btns(a)}</tr>`).join("");
+ log.innerHTML=d.log.map(l=>`<div class="${l.level}">${l.at.slice(11,19)} ${l.msg}</div>`).join("");
+}
+const btns=a=>["pause","resume","join","reset","ban","retire"].map(x=>`<button onclick="act('${a.uid}','${x}')">${x}</button>`).join(" ");
+async function act(u,x){await fetch("/api/account/"+u,{method:"POST",headers:H(),body:JSON.stringify({action:x})});load()}
+async function tg(w){await fetch("/api/toggle/"+w,{method:"POST",headers:H()});load()}
+async function seed(){await fetch("/api/seed/10",{method:"POST",headers:H()});load()}
+</script>
